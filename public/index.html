@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1" id="viewport-meta">
+  <script>
+    // ?tv=1 is used by the Android TV wrapper: lay the page out on a 1366px canvas so
+    // text and controls stay readable from the sofa, and flag the TV remote styles.
+    if (/[?&]tv=1\b/.test(location.search)) {
+      document.documentElement.classList.add('tv-mode');
+      document.getElementById('viewport-meta').content = 'width=1366';
+    }
+  </script>
+  <meta name="theme-color" content="#080e13">
+  <meta name="description" content="An interactive, carefully proportioned 3D model of the Sun, eight planets and thirteen moons. Explore at your own pace." data-i18n-content="docDesc">
+  <title data-i18n="docTitle">Orrery — A journey through our solar system</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#planet-panel" data-i18n="skip">Skip to the planet details</a>
+  <div class="backdrop" aria-hidden="true"><div class="nebula one"></div><div class="nebula two"></div><div class="grain"></div></div>
+  <canvas id="scene" tabindex="-1" aria-label="Interactive 3D model of the solar system. Select a planet, its moons, or the Sun to explore." data-i18n-aria="canvasAria"></canvas>
+  <div id="label-layer" class="label-layer" aria-hidden="true"></div>
+  <div id="selection-ring" class="selection-ring" aria-hidden="true"><span></span></div>
+  <div id="tv-hint" class="tv-hint" aria-hidden="true"><span id="tv-hint-text"></span></div>
+
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="Orrery home" data-i18n-aria="brandHome" data-home>
+      <img src="assets/caelogo.png" alt="Orrery" aria-hidden="true" width="32" height="38">
+      <span class="brand-text" data-i18n="CAE's Solar System">Orrery</span>
+    </a>
+    <div class="masthead-right">
+      <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="langGroup">
+        <button type="button" class="lang-option" data-lang="en" aria-pressed="true" lang="en">EN</button>
+        <button type="button" class="lang-option" data-lang="my" aria-pressed="false" lang="my">မြန်မာ</button>
+      </div>
+      <span class="status-pill"><i></i><span id="status-label" data-i18n="statusLive">LIVE MODEL</span></span>
+      <button id="audio-button" class="icon-button" type="button" aria-label="Enable ambient sound" aria-pressed="false" title="Ambient sound" data-i18n-aria="enableSound" data-i18n-title="ambientSound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5l-5 4H4ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-copy" aria-labelledby="hero-heading">
+      <div class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="eyebrow">A JOURNEY THROUGH OUR NEIGHBORHOOD</span></div>
+      <h1 id="hero-heading" data-i18n-html="heroTitle">We’re just<br><em>a tiny part</em><br>of all this.</h1>
+      <p data-i18n-html="heroBody">Eight worlds. One star. Meet the neighbors<br class="wide-only"> you’ve been sharing the universe with.</p>
+      <button id="audiobook-button" class="listen-button" type="button" aria-pressed="false" aria-label="Play the audio introduction about the solar system" data-i18n-aria="listenAria">
+        <span class="play-icon"><i></i></span><span id="audiobook-text" data-i18n="listenLabel">Hear the story of our Sun</span><b>00:52</b>
+      </button>
+      <div class="intro-progress" id="intro-progress" aria-hidden="true"><span id="intro-progress-fill"></span></div>
+    </section>
+
+    <div class="system-caption"><span class="caption-line"></span><span data-i18n="captionScale">NOT TO SCALE</span><span class="caption-dot">·</span><span data-i18n="captionDist">DISTANCES COMPRESSED</span></div>
+    <div id="hint" class="interaction-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v8m-4-4h8"/></svg><span data-i18n="hint">Select a world to explore</span></div>
+
+    <section id="planet-panel" class="planet-panel" aria-label="Planet information" data-i18n-aria="panelAria" hidden>
+      <div class="panel-rule"></div>
+      <div class="panel-topline">
+        <span id="panel-kicker">01 / TERRESTRIAL WORLD</span>
+        <button class="panel-close icon-button" id="deselect" type="button" aria-label="Close planet details" title="Return to overview" data-i18n-aria="closePanel" data-i18n-title="returnOverview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="panel-title-row">
+        <h2 id="planet-name">Mercury</h2>
+        <span id="planet-number" aria-hidden="true">01</span>
+      </div>
+      <p class="planet-epithet" id="planet-epithet"></p>
+      <p class="planet-description" id="planet-description"></p>
+      <dl class="stats-grid">
+        <div><dt data-i18n="statDiameter">Diameter</dt><dd id="stat-diameter"></dd></div>
+        <div><dt data-i18n="statOrbit">Orbit</dt><dd id="stat-orbit"></dd></div>
+        <div><dt data-i18n="statDay">Day</dt><dd id="stat-day"></dd></div>
+        <div><dt data-i18n="statTemp">Temperature</dt><dd id="stat-temp"></dd></div>
+      </dl>
+      <p class="stat-note" id="stat-note">Mean equatorial diameter · Temperature is the global average.</p>
+      <div class="panel-section moons-section">
+        <div class="section-label"><span data-i18n="featuredMoons">Featured moons</span><small id="moon-count">0 MOONS</small></div>
+        <div id="moon-list" class="moon-list"></div>
+      </div>
+      <div class="panel-section observed-section">
+        <div class="section-label"><span data-i18n="whileYouWatch">While you watch</span><small data-i18n="inOrbit">IN ORBIT</small></div>
+        <div class="observed-row"><span class="observed-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/></svg></span><div><b id="observed-title"></b><span id="observed-detail"></span></div></div>
+      </div>
+      <div class="panel-bottom">
+        <button id="follow-button" class="follow-button" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span data-i18n="follow">Follow in flight</span><kbd>F</kbd></button>
+        <button id="panel-next" class="next-button" type="button"><span data-i18n="nextWorld">Next world</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <a class="source-link" id="source-link" href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener noreferrer" data-i18n-html="sourceLink">Explore NASA’s fact sheet <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <div id="empty-panel" class="empty-panel">
+      <span class="empty-index" data-i18n="emptyIndex">THE GRAND TOUR</span>
+      <h2 data-i18n-html="emptyTitle">Pick a world.<br><em>Get to know it.</em></h2>
+      <p data-i18n="emptyBody">Every planet has its own story. Click a distant sphere, a companion moon, or choose a destination below.</p>
+      <div class="empty-actions kb-only"><span data-i18n-html="dragAction"><kbd>Drag</kbd> to orbit</span><span data-i18n-html="scrollAction"><kbd>Scroll</kbd> to zoom</span></div>
+      <div class="empty-actions tv-only"><span data-i18n-html="tvEmptyWorlds"><kbd>◀ ▶</kbd> switch worlds</span><span data-i18n-html="tvEmptyControls"><kbd>▼</kbd> control bar</span></div>
+    </div>
+
+    <div id="moon-tooltip" class="tooltip" hidden></div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <footer class="bottom-bar">
+    <nav class="planet-nav" aria-label="Explore the solar system" data-i18n-aria="navAria">
+      <button type="button" class="nav-item sun-item" data-body="sun" aria-label="View Sun" data-i18n-aria="viewSun"><span class="nav-orb sun-orb"></span><span data-i18n="sun">Sun</span></button>
+      <span class="nav-separator" aria-hidden="true"></span>
+      <div class="planets-scroll"><div id="planet-rail" class="planet-rail"></div></div>
+    </nav>
+    <div class="playback-controls" role="group" aria-label="Orbit playback" data-i18n-aria="playbackAria">
+      <button id="play-button" class="play-button" type="button" aria-label="Pause orbits" aria-pressed="false" title="Pause / resume (Space)" data-i18n-aria="pauseOrbits" data-i18n-title="pauseTitle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause-symbol" d="M8 5v14M16 5v14"/><path class="play-symbol" d="m9 5 11 7-11 7Z"/></svg>
+      </button>
+      <div class="speed-wrap">
+        <label for="speed" class="speed-title" data-i18n="speedTitle">ORBIT RHYTHM</label>
+        <input type="range" id="speed" min="0.25" max="2" step="0.25" value="1" aria-valuetext="1 times speed">
+        <div class="speed-ticks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <output for="speed" class="speed-value" id="speed-value">1×</output>
+    </div>
+    <div class="view-actions">
+      <button id="overview-button" class="text-button" type="button" title="Reset the overview (R)" data-i18n-html="overviewBtn" data-i18n-title="overviewTitle">Overview <kbd>R</kbd></button>
+      <span class="action-divider" aria-hidden="true"></span>
+      <button id="zoom-out-button" class="icon-button tv-only" type="button" aria-label="Zoom out" title="Zoom out" data-i18n-aria="tvZoomOut" data-i18n-title="tvZoomOut"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 11h6M19.5 19.5 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      <button id="zoom-in-button" class="icon-button tv-only" type="button" aria-label="Zoom in" title="Zoom in" data-i18n-aria="tvZoomIn" data-i18n-title="tvZoomIn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 11h6m-3-3v6M19.5 19.5 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+      <button id="help-button" class="icon-button" type="button" aria-label="Show keyboard shortcuts" title="Keyboard shortcuts (?)" data-i18n-aria="helpAria" data-i18n-title="helpTitleAttr"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 9a2.5 2.5 0 0 1 5 .4c0 1.8-2.6 1.7-2.6 3.7m0 3h.02" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      <button id="fullscreen-button" class="icon-button" type="button" aria-label="Enter full screen" title="Full screen" data-i18n-aria="fullscreen" data-i18n-title="fullscreenTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </footer>
+
+  <dialog id="help-dialog" class="shortcuts-dialog" aria-labelledby="help-title">
+    <div class="dialog-top"><span class="eyebrow" data-i18n="manual">FLIGHT MANUAL</span><button type="button" class="icon-button close-dialog" aria-label="Close keyboard shortcuts" data-i18n-aria="closeHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
+    <h2 id="help-title" data-i18n="helpTitle2">A little closer</h2>
+    <ul class="shortcut-list kb-only">
+      <li><kbd data-i18n="keyDrag">Drag</kbd><span data-i18n="shortcut1">Rotate around the system</span></li>
+      <li><kbd data-i18n="keyScroll">Scroll</kbd><span data-i18n="shortcut2">Move closer or farther away</span></li>
+      <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span><span data-i18n="shortcut3">Visit the previous or next world</span></li>
+      <li><kbd>Space</kbd><span data-i18n="shortcut4">Pause or resume the orbital rhythm</span></li>
+      <li><kbd>F</kbd><span data-i18n="shortcut5">Follow the selected world</span></li>
+      <li><kbd>R</kbd><span data-i18n="shortcut6">Return to the overview</span></li>
+      <li><kbd>Esc</kbd><span data-i18n="shortcut7">Return to the overview or close a panel</span></li>
+    </ul>
+    <ul class="shortcut-list tv-only">
+      <li><span class="keys"><kbd>◀</kbd><kbd>▶</kbd></span><span data-i18n="tvShortcutWorlds">Visit the previous or next world</span></li>
+      <li><kbd>OK</kbd><span data-i18n="tvShortcutFollow">Follow or release the selected world</span></li>
+      <li><kbd>▼</kbd><span data-i18n="tvShortcutControls">Open the control bar — playback, speed, zoom, sound and language</span></li>
+      <li><kbd>▲</kbd><span data-i18n="tvShortcutSky">Leave the control bar and return to the sky</span></li>
+      <li><kbd>Back</kbd><span data-i18n="tvShortcutBack">Return to the overview or close a panel</span></li>
+    </ul>
+    <p class="kb-only" data-i18n="helpTip">Tip: Your scroll wheel zooms the view, not time. Use Orbit rhythm to change the pace.</p>
+    <p class="tv-only" data-i18n="tvHelpTip">Tip: Inside the control bar, ◀ ▶ moves the highlight and OK activates it. Language, speed and sound all live there.</p>
+  </dialog>
+
+  <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+    <div class="loader-orbit" aria-hidden="true"><i></i></div>
+    <span data-i18n="loading">CHARTING YOUR NEIGHBORHOOD</span>
+    <div class="loading-track"><i id="loading-bar"></i></div>
+  </div>
+  <noscript><div class="noscript" data-i18n="noscript">Turn on JavaScript to explore the 3D solar system. Featured destinations: Mercury, Venus, Earth and its Moon, Mars, Jupiter, Saturn, Uranus, Neptune, the Sun, and thirteen featured moons.</div></noscript>
+</body>
+</html>
